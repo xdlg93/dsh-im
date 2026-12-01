@@ -53,6 +53,7 @@ test('a guest session is created under the preset while the owner keeps the bot 
       }),
       isPrivileged: (ids) => [].concat(ids).includes('owner'),
       allowsGuestChat: () => true,
+      hasGuestPreset: () => true,
     },
     harness: {
       sessionExists: async () => false,
@@ -84,4 +85,24 @@ test('a guest session is created under the preset while the owner keeps the bot 
   assert.ok(guestCreate, 'the guest session names the preset');
   const ownerCreate = created.find((options) => options.agentPreset === undefined);
   assert.ok(ownerCreate, 'the owner session keeps the bot preset');
+});
+
+test('guest chat is refused when the tool-less preset is unavailable', async () => {
+  const { evaluateInboundAccess } = await import('../src/channels/shared/inbound-access.mjs');
+  const scope = {
+    mode: 'open',
+    open: { defaultCanExecuteCommands: false, commandPermissionOverrides: [] },
+    allowlist: { users: [] },
+  };
+  const policy = {
+    getSettings: () => ({ direct: scope, group: scope }),
+    isPrivileged: () => false,
+    allowsGuestChat: () => true,
+    // Guest chat is enabled, but registration failed: a guest turn would inherit
+    // the bot's tools, so the message is refused rather than processed.
+    hasGuestPreset: () => false,
+  };
+  assert.equal(evaluateInboundAccess(policy, {
+    conversationType: 'direct', senderIds: 'GUEST', text: 'hello',
+  }).reason, 'guest-preset-unavailable');
 });

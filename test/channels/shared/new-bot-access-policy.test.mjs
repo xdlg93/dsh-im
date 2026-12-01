@@ -85,7 +85,9 @@ for (const channel of ['qq']) {
         'guest-chat-disabled');
       assert.equal(checkAccess(existingChatOnly, conversationType, 'other', '/status').reason, 'command-not-allowed');
     }
-    const guestBot = { ...bots[3], allowGuestChat: true };
+    // Guest chat also needs the tool-less preset, or a guest turn would inherit
+    // the bot's tools and the inbound gate refuses.
+    const guestBot = { ...bots[3], allowGuestChat: true, guestAgentPreset: 'dsh-im-guest' };
     const guestEnabled = await connect(guestBot);
     for (const conversationType of ['direct', 'group']) {
       assert.equal(checkAccess(guestEnabled, conversationType, 'other', 'hello').allowed, true);

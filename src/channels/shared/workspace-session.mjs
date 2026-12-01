@@ -1,3 +1,9 @@
+// Warnings follow the Host logger when the caller supplies one; console stays
+// the fallback for a direct module use (tests, scripts).
+function logWarning(logger, ...args) {
+  (logger?.warn ?? console.warn).call(logger ?? console, ...args);
+}
+
 import { randomUUID } from 'node:crypto';
 import { withSessionBindingLock } from './session-binding-lock.mjs';
 import { initialSessionTitle } from './session-title.mjs';
@@ -107,6 +113,7 @@ export async function askInWorkspaceSession({
   askOptions,
   deferredDelivery,
   onNotice,
+  logger = null,
 }) {
   const initialTitle = contextEnhanced
     ? initialSessionTitle({
@@ -183,7 +190,7 @@ export async function askInWorkspaceSession({
               if (error?.code === WORKSPACE_SESSION_STALE || renameOptions?.signal?.aborted) {
                 throw error;
               }
-              console.warn('[dsh-im] unable to set the initial Session title:', error?.message ?? error);
+              logWarning(logger, '[dsh-im] unable to set the initial Session title:', error?.message ?? error);
             }
           }
           // A switch that committed while the title was being set has already
@@ -200,7 +207,7 @@ export async function askInWorkspaceSession({
             });
             if (registered?.entry) await state.appendRing?.(key, registered.entry.n);
           } catch (error) {
-            console.warn('[dsh-im] unable to record the session in the navigation ring:', error?.message ?? error);
+            logWarning(logger, '[dsh-im] unable to record the session in the navigation ring:', error?.message ?? error);
           }
           return { sessionId, session, recovered: replacingUnreadable };
         }
@@ -262,7 +269,7 @@ export async function askInWorkspaceSession({
               ...(finalAnswerOnly ? { finalAnswerOnly: true } : {}),
             });
           } catch (registrationError) {
-            console.warn('[dsh-im] unable to persist deferred delivery:', registrationError.message);
+            logWarning(logger, '[dsh-im] unable to persist deferred delivery:', registrationError.message);
           }
         }
         throw error;

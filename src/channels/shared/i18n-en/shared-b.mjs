@@ -375,7 +375,7 @@ export default {
     'A system directory cannot be used as a workspace.',
   '工作区路径不能包含 ..。':
     'The workspace path must not contain "..".',
-  '只能在已注册的 DSH 工作区之间切换；请先在 Web 端把该目录添加为工作区。':
+  '只能在已注册的 DSH 工作区之间切换：先执行 /workspacelist 查看可选目录，或在 Web 端把该目录添加为工作区。':
     'Only registered DSH workspaces can be used; add that directory as a workspace in the Web UI first.',
   '跨工作区列出会话仅机器人所有者可用；去掉 --all 只列当前工作区。':
     'Listing Sessions across workspaces is owner-only; drop --all to list the current workspace.',
@@ -397,4 +397,6 @@ export default {
     'Only the bot owner can approve an action someone else started.',
   '机器人默认只允许所有者对话：普通消息会驱动 Agent 调用读取类工具，无法按发送者隔离。请让所有者在「访问设置」里为该场景开启访客对话，或改用命令。':
     'Only the owner can chat by default: a plain message drives the Agent into tools such as read, which cannot be sandboxed per sender. Ask the owner to enable guest chat for this scene in the access settings, or use commands instead.',
+  '访客对话已开启，但"无工具"的 Agent Preset 不可用（Host 未提供 agentPresets，或注册失败），为避免访客获得宿主工具权限，本次消息未处理。请查看 Host 日志后重试。':
+    'Guest chat is on, but the tool-less Agent preset is unavailable (the Host exposes no agentPresets service, or registration failed). This message was not processed, because a guest would otherwise inherit the Host tools. Check the Host log and retry.',
 };

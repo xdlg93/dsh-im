@@ -214,6 +214,7 @@ export class WeixinRuntime {
         onInboundMessage: (sender) => { void this.flushOutbox(sender); },
         workspaceRoots: this.#config.workspaceRoots ?? [],
         guestAgentPreset: this.#config.guestAgentPreset ?? null,
+        inboundFileMaxBytes: this.#config.inboundFileMaxBytes,
       });
       this.#status.ready = true;
       this.#status.weixinConnectionState = 'connected';

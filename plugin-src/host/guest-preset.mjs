@@ -26,7 +26,12 @@ export function installGuestPreset(ctx, config = {}) {
   const configured = typeof config.guestAgentPreset === 'string' ? config.guestAgentPreset.trim() : '';
   if (configured) return configured;
   const presets = serviceOf(ctx, 'agentPresets');
-  if (!presets || typeof presets.register !== 'function') return null;
+  if (!presets || typeof presets.register !== 'function') {
+    // Fail closed: without a tool-less preset a guest turn would run with the
+    // bot's full tool set, so guest chat stays refused instead.
+    logWarn(ctx, 'guest chat unavailable: the Host exposes no agentPresets service');
+    return null;
+  }
   const registration = presets.register({
     id: GUEST_PRESET_ID,
     name: GUEST_PRESET_NAME,
@@ -37,10 +42,14 @@ export function installGuestPreset(ctx, config = {}) {
   // Registration is asynchronous and a duplicate id is a configuration mistake,
   // not a reason to fail the Host: log it and keep the id usable.
   Promise.resolve(registration).catch((error) => {
-    const logger = typeof ctx?.logger === 'function' ? ctx.logger('dsh-im:guest-preset') : ctx?.logger ?? console;
-    logger.warn?.(`[dsh-im] guest preset unavailable: ${error?.message ?? error}`);
+    logWarn(ctx, `guest preset unavailable: ${error?.message ?? error}`);
   });
   return GUEST_PRESET_ID;
+}
+
+function logWarn(ctx, message) {
+  const logger = typeof ctx?.logger === 'function' ? ctx.logger('dsh-im:guest-preset') : ctx?.logger ?? console;
+  logger.warn?.(`[dsh-im] ${message}`);
 }
 
 function serviceOf(ctx, name) {

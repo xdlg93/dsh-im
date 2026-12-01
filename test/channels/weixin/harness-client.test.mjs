@@ -140,7 +140,9 @@ test('HarnessClient lets the Host resolve an omitted agent preset and forwards a
     });
     let payload;
     client.ensureRunning = async () => true;
-    client.workspaceId = async () => 'workspace-one';
+    // Session creation now resolves the directory's Workspace, which is what
+    // keeps a new Session out of the "未分组" bucket.
+    client.workspaceIdForDirectory = async () => 'workspace-one';
     client.rpc = async (method, value) => {
       assert.equal(method, 'session.create');
       payload = value;
@@ -167,7 +169,7 @@ test('HarnessClient forwards a per-session agent preset override', async () => {
   });
   let payload;
   client.ensureRunning = async () => true;
-  client.workspaceId = async () => 'workspace-one';
+  client.workspaceIdForDirectory = async () => 'workspace-one';
   client.rpc = async (method, value) => {
     assert.equal(method, 'session.create');
     payload = value;

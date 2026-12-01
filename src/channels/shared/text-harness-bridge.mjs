@@ -1405,6 +1405,7 @@ export class TextHarnessBridge {
       // the message instead of replaying a turn the Harness may already own.
       await this.#markPendingSubmitted(conversationKey, messageId);
       const { sessionId, answer, artifacts = [] } = await askInWorkspaceSession({
+        logger: this.#logger,
         onNotice: (notice) => this.#bot.sendText(target, notice),
         deferredDelivery: () => ({ coordinator: this.#deferred, target }),
         harness: this.#harness,

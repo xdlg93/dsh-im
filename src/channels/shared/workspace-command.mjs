@@ -1143,10 +1143,10 @@ export function workspaceSwitchRefusal(path, roots) {
   // cannot name any allowed root must not move the workspace at all.
   if (roots === null) return null;
   if (!Array.isArray(roots) || roots.length === 0) {
-    return t('只能在已注册的 DSH 工作区之间切换；请先在 Web 端把该目录添加为工作区。');
+    return t('只能在已注册的 DSH 工作区之间切换：先执行 /workspacelist 查看可选目录，或在 Web 端把该目录添加为工作区。');
   }
   const inside = roots.some((root) => normalized === root || normalized.startsWith(`${root}/`));
-  return inside ? null : t('只能在已注册的 DSH 工作区之间切换；请先在 Web 端把该目录添加为工作区。');
+  return inside ? null : t('只能在已注册的 DSH 工作区之间切换：先执行 /workspacelist 查看可选目录，或在 Web 端把该目录添加为工作区。');
 }
 
 function workspaceCommandAccess(options) {

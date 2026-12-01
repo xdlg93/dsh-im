@@ -1,3 +1,9 @@
+// Warnings follow the Host logger when the caller supplies one; console stays
+// the fallback for a direct module use (tests, scripts).
+function logWarning(logger, ...args) {
+  (logger?.warn ?? console.warn).call(logger ?? console, ...args);
+}
+
 import { randomUUID } from 'node:crypto';
 
 import { t } from './i18n.mjs';
@@ -43,7 +49,7 @@ async function renameCreatedSession(harness, key, sessionId, title) {
  * before creation). On a create/bind failure the previous binding is restored
  * (never cleared) and `failed: true` is returned.
  */
-async function createAndBindSession(state, harness, key) {
+async function createAndBindSession(state, harness, key, logger = null) {
   const directory = await harness.prepareConversationDirectory?.(key, { explicitNew: true });
   const warning = directory?.warning ? t(directory.warning) : null;
   // A Harness without createSession keeps the old lazy path: clear the binding
@@ -70,7 +76,7 @@ async function createAndBindSession(state, harness, key) {
       throw new Error('the conversation refused to bind the new Session');
     }
   } catch (error) {
-    console.warn('[dsh-im] unable to eagerly create the new Session:', error?.message ?? error);
+    logWarning(logger, '[dsh-im] unable to eagerly create the new Session:', error?.message ?? error);
     // Only a pre-bound id needs restoring; a plain create failure never touched
     // the binding, and the previous session (or none) must stay bound.
     if (plannedSessionId !== null) {
@@ -88,8 +94,8 @@ async function createAndBindSession(state, harness, key) {
  * A create/bind failure returns `failed: true`; ring recording and the inline
  * rename are best-effort and never fail the command.
  */
-export async function createConversationSession({ state, harness, key, title = null }) {
-  const { sessionId, warning, failed } = await createAndBindSession(state, harness, key);
+export async function createConversationSession({ state, harness, key, title = null, logger = null }) {
+  const { sessionId, warning, failed } = await createAndBindSession(state, harness, key, logger);
   if (failed || sessionId === null) {
     return { sessionId: null, entry: null, warning, failed };
   }
@@ -107,7 +113,7 @@ export async function createConversationSession({ state, harness, key, title = n
       }
     }
   } catch (error) {
-    console.warn('[dsh-im] unable to record or rename the new Session:', error?.message ?? error);
+    logWarning(logger, '[dsh-im] unable to record or rename the new Session:', error?.message ?? error);
   }
   return { sessionId, entry, warning, failed: false };
 }
@@ -137,15 +143,15 @@ export async function replaceConversationSession({ state, harness, key }) {
       await renameCreatedSession(harness, key, sessionId, currentEntry.title);
     }
   } catch (error) {
-    console.warn('[dsh-im] unable to replace the ring entry for /reset:', error?.message ?? error);
+    logWarning(logger, '[dsh-im] unable to replace the ring entry for /reset:', error?.message ?? error);
   }
   const after = state?.ringFor?.(key);
   const entry = after ? sessionRingEntryByNumber(after, currentEntry.n) : null;
   return { sessionId, entry, warning, failed: false, previousSessionId: currentSessionId };
 }
 
-export async function startNewConversation({ state, harness, key, title = null }) {
-  const { entry, warning, failed } = await createConversationSession({ state, harness, key, title });
+export async function startNewConversation({ state, harness, key, title = null, logger = null }) {
+  const { entry, warning, failed } = await createConversationSession({ state, harness, key, title, logger });
   if (failed) {
     return [t('暂时无法创建新会话，请稍后重试。'), warning].filter(Boolean).join('\n');
   }

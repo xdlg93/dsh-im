@@ -31,6 +31,7 @@ export function directAccessPolicy({
     // These fixtures exercise messaging behaviour, so they model a bot whose
     // operator enabled guest chat; the deny path is covered by its own tests.
     allowsGuestChat: () => true,
+    hasGuestPreset: () => true,
     isPrivileged: (senderIds) => (
       (Array.isArray(senderIds) ? senderIds : [senderIds])
         .some((senderId) => privileged.has(senderId))
@@ -43,6 +44,9 @@ export function directAccessPolicy({
 export function configuredAccessPolicy({ channel, config, users = [] }) {
   const settings = { direct: scope(users), group: scope() };
   return accessPolicyProvider({ accessPolicyFor: () => settings }, 'configured_bot', {
-    channel, config: { ...config, allowGuestChat: true },
+    // These tests exercise messaging behaviour, so they model a bot whose
+    // operator enabled guest chat and whose tool-less preset is registered.
+    channel,
+    config: { ...config, allowGuestChat: true, guestAgentPreset: 'dsh-im-guest' },
   });
 }

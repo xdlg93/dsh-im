@@ -326,6 +326,16 @@ Host 的 IM 会话会自动标记来源：Web 会话列表和搜索结果显示�
 - 微信 iLink 协议由本插件独立实现，**不是腾讯背书的客户端**；请求里声明的客户端标识是
   `DeepSeekHarness/dsh-im-<版本>`，可以通过插件配置 `botAgent` 覆盖。平台若调整协议或限制该标识，插件可能需要跟进。
 
+### 插件配置项
+
+| 选项 | 默认 | 说明 |
+|---|---|---|
+| `inboundFileMaxBytes` | 50 MB | 单个入站文件（微信/QQ）下载上限，超出直接拒绝；取值 1 KiB–1 GiB，非法值回退默认 |
+| `tarballMaxBytes` | 32 MB | 一键更新下载的安装包上限，超出报 `tgz-too-large` |
+| `allowGuestChat` | `false` | 是否允许非所有者对话；打开后访客会话以无工具 Preset 创建 |
+| `guestAgentPreset` | `dsh-im-guest` | 访客会话使用的 Agent Preset id；自定义时插件不再注册内置那个 |
+| `botAgent` | `DeepSeekHarness/dsh-im-<版本>` | 微信 iLink 请求声明的客户端标识 |
+
 隐私与安全边界：
 
 - 扫码得到的 Token、Secret 只提交给本机 Harness Host，写入受保护的凭据存储；浏览器只会拿到二维码、脱敏状态和机器人列表，任何 RPC 响应都不会返回原始凭据。

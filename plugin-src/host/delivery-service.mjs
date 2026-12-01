@@ -39,6 +39,8 @@ const DELIVERY_ERROR_CODES = new Set([
   'bot-not-connected',
   'target-rejected',
   'delivery-failed',
+  'openid-mismatch',
+  'target-unreachable',
   'send-result-unknown',
   'session-sync-unavailable',
   'cancelled',
@@ -113,11 +115,30 @@ function cancellation(signal) {
   if (signal?.aborted) throw deliveryError('cancelled', 'Request cancelled');
 }
 
+/** Platform rejections worth naming instead of folding into one generic code. */
+const PLATFORM_ERROR_CODES = new Set([
+  'target-rejected',
+  'openid-mismatch',
+  'target-unreachable',
+  'provider-unavailable',
+  'bot-not-connected',
+  'invalid-target',
+  'channel-permission',
+  'channel-rate-limit',
+  'channel-delivery-failed',
+  'channel-delivery-uncertain',
+]);
+
 function publicOperationError(error, fallback = 'delivery-failed') {
   if (error?.code === 'workspace-bot-not-found') {
     return deliveryError('unknown-bot', 'Unknown bot', { cause: error });
   }
   if (DELIVERY_ERROR_CODES.has(error?.code)) return error;
+  // A channel failure keeps its own reason: "delivery-failed" alone tells the
+  // caller nothing about an openid from another bot or a rate limit.
+  if (PLATFORM_ERROR_CODES.has(error?.code)) {
+    return deliveryError(error.code, error.message ?? error.code, { cause: error });
+  }
   return deliveryError(fallback, fallback, { cause: error });
 }
 
@@ -288,6 +309,11 @@ export class DeliveryService {
     targetObject(target, { includesTargetId: true });
     const adapter = await this.#adapterFor(id);
     try {
+      // Saving is the moment to reject an openid this bot never talked to; the
+      // check is advisory for adapters that cannot answer it.
+      if (typeof adapter.validateTargetRoute === 'function') {
+        await adapter.validateTargetRoute(id, target);
+      }
       return await adapter.createTarget(id, target);
     } catch (error) {
       throw publicOperationError(error);
@@ -300,6 +326,10 @@ export class DeliveryService {
     targetObject(replacement);
     const adapter = await this.#adapterFor(id);
     try {
+      // A changed route is validated like a new target; an unchanged one is not.
+      if (typeof adapter.validateTargetRoute === 'function' && replacement?.route !== undefined) {
+        await adapter.validateTargetRoute(id, { ...replacement, targetId: targetKey });
+      }
       return await adapter.updateTarget(id, targetKey, replacement);
     } catch (error) {
       throw publicOperationError(error);

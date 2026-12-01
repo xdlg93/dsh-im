@@ -17,6 +17,7 @@ import {
   observeBotWorkspaceRemovals,
 } from '../../../../src/channels/shared/bot-workspace-store.mjs';
 import { adoptDshWorkspace, dshWorkspacePaths, legacyImWorkspaces, prepareBotWorkspace } from '../../../../src/channels/shared/default-workspace.mjs';
+import { resolveSizeLimits } from '../../../../src/channels/shared/limits.mjs';
 import { listAgentPresetCatalog } from '../../../../src/channels/shared/agent-preset.mjs';
 import { listModelCatalog } from '../../../../src/channels/shared/model-setting.mjs';
 import { createDeliveryAdapter } from '../../delivery-adapter.mjs';
@@ -169,7 +170,7 @@ export async function createProductionController(ctx, config = {}, internals = {
       return new Runtime({
         // The command layer refuses a switch it cannot verify, so the runtime
         // needs the directories this Host treats as workspaces.
-        config: { ...botConfig, workspaceRoots: workspaceRoots(config, ctx) },
+        config: { ...botConfig, workspaceRoots: workspaceRoots(config, ctx), inboundFileMaxBytes: resolveSizeLimits(config).inboundFileMaxBytes },
         appSecret,
         harness: workspaceScope.harness,
         state: workspaceScope.state,

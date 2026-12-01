@@ -222,7 +222,7 @@ export function weixinSendFailureOptions(error, { proactive = false } = {}) {
   return undefined;
 }
 
-export function weixinInboundMessage(message, api, state, { loadReplyContent } = {}) {
+export function weixinInboundMessage(message, api, state, { loadReplyContent, inboundFileMaxBytes } = {}) {
   const toUserId = nonEmptyString(message?.from_user_id);
   const replyTo = extractWeixinReplyReference(message, {
     resolveContent: (reference) => state?.recentOutboundTextFor?.({
@@ -243,7 +243,9 @@ export function weixinInboundMessage(message, api, state, { loadReplyContent } =
       : extractWeixinImages(message),
     files: typeof api?.inboundFiles === 'function'
       ? api.inboundFiles(message)
-      : extractWeixinFiles(message),
+      : extractWeixinFiles(message, {
+        ...(inboundFileMaxBytes === undefined ? {} : { inboundFileMaxBytes }),
+      }),
     ...(replyTo ? { replyTo } : {}),
   };
 }
@@ -331,6 +333,7 @@ export class WeixinHarnessBridge {
   #onInboundMessage;
   #workspaceRoots;
   #guestAgentPreset;
+  #inboundFileMaxBytes;
   #signal;
   #queues = new Map();
   #busyMessages = new BusyMessageDispatcher();
@@ -371,6 +374,8 @@ export class WeixinHarnessBridge {
     workspaceRoots = [],
     // Preset a non-owner chat runs under; null keeps everyone on the bot's own.
     guestAgentPreset = null,
+    // Largest inbound file pulled into memory; the plugin config sets it.
+    inboundFileMaxBytes = undefined,
   }) {
     if (!api || typeof api.sendText !== 'function') throw new TypeError('Weixin API is required');
     if (!baseUrl || !token || !ownerUserId) throw new TypeError('Weixin account credentials are required');
@@ -397,6 +402,7 @@ export class WeixinHarnessBridge {
       .filter((path) => typeof path === 'string' && path.startsWith('/')));
     this.#guestAgentPreset = typeof guestAgentPreset === 'string' && guestAgentPreset.trim()
       ? guestAgentPreset.trim() : null;
+    this.#inboundFileMaxBytes = inboundFileMaxBytes;
     this.#deferred = createDeferredDeliveryCoordinator({ harness, state, signal, logger,
       deliver: (entry, outcome) => this.#deliverDeferredOutcome(entry, outcome),
     });
@@ -630,6 +636,7 @@ export class WeixinHarnessBridge {
   #inboundMessage(message) {
     return weixinInboundMessage(message, this.#api, this.#state, {
       loadReplyContent: (reference, options) => this.#loadReplyContent(reference, options),
+      ...(this.#inboundFileMaxBytes === undefined ? {} : { inboundFileMaxBytes: this.#inboundFileMaxBytes }),
     });
   }
 
@@ -717,12 +724,15 @@ export class WeixinHarnessBridge {
     task = Promise.resolve().then(async () => {
       if (this.#state.hasSeen(messageId)) return;
       await this.#state.markSeen(messageId);
-      if (access.reason === 'command-not-allowed' || access.reason === 'guest-chat-disabled') {
+      if (access.reason === 'command-not-allowed' || access.reason === 'guest-chat-disabled'
+        || access.reason === 'guest-preset-unavailable') {
         this.#status.messagesReceived += 1;
         this.#status.lastMessageAt = new Date().toISOString();
         await this.#send(sender, t(access.reason === 'guest-chat-disabled'
           ? GUEST_CHAT_DENIED_MESSAGE
-          : COMMAND_PERMISSION_DENIED_MESSAGE), contextToken, runId);
+          : access.reason === 'guest-preset-unavailable'
+            ? GUEST_PRESET_UNAVAILABLE_MESSAGE
+            : COMMAND_PERMISSION_DENIED_MESSAGE), contextToken, runId);
         this.#status.messagesReplied += 1;
         this.#status.lastReplyAt = new Date().toISOString();
       } else {
@@ -980,6 +990,7 @@ export class WeixinHarnessBridge {
         await this.#state.markSeen(messageId);
         promptRecorded = true;
         ({ answer, artifacts = [] } = await askInWorkspaceSession({
+          logger: this.#logger,
           onNotice: (notice) => this.#send(sender, notice, contextToken, runId, { stopTyping: false }),
           deferredDelivery: () => ({ coordinator: this.#deferred, target: { toUserId: sender } }),
           harness: this.#harness,

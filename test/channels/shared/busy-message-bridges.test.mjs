@@ -73,6 +73,7 @@ function fixture(channel, { mode = 'queue', canCommand = true } = {}) {
   const accessPolicy = {
     getSettings: () => ({ direct: scope, group: scope }),
     allowsGuestChat: () => true,
+    hasGuestPreset: () => true,
   };
   const contextEnhancement = { botId: 'test-bot', getSettings: () => ({
     direct: { enabled: true, fields: ['channel', 'senderId'], guidance: '' },

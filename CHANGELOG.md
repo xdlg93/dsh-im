@@ -4,6 +4,36 @@
 
 版本号遵循语义化版本；`1.0.0` 是本 fork 的起点，与上游 5.10.0 没有版本号对应关系。
 
+## 1.4.0 — 2026-12-01
+
+### 新增
+
+- **访客会话绑定无工具的 Agent Preset**（1.3.9 引入）现在**fail-closed**：访客对话已开启但无工具 Preset 不可用
+  （Host 未提供 `agentPresets`，或注册失败）时，入站门直接拒绝该消息并说明原因，而不是回落到带工具的默认预设。
+- **大小上限可配置**：`inboundFileMaxBytes`（默认 50 MB，微信/QQ 入站文件）与 `tarballMaxBytes`（默认 32 MB，一键更新下载）
+  成为插件配置，1 KiB–1 GiB 校验，非法值回退默认。
+- **新建会话自动归位工作区**：创建会话前先解析该目录的 Workspace（没有就注册），再用 `workspaceId` 创建，
+  会话不再落进「未分组」；Host 没有工作区 RPC 时才回退 `cwd`。
+
+### 修复
+
+- **投递失败不再只有一个 `delivery-failed`**：平台拒绝、目标不可达、未连接等保留各自的错误码
+  （新增 `target-unreachable`、`openid-mismatch`），HTTP 状态一并映射。
+- **保存投递目标时校验 openid**：新保存或修改路由时，校验该账号是否与这个机器人有过会话，否则报
+  `target-unreachable` 并提示先让对方给机器人发一条消息；存量目标不受影响，状态读不到时放行。
+- **日志收敛**：`bot-workspace-store`、`context-enhancement`、`new-command`、`workspace-session`、
+  `conversation-directory-ensure` 的 16 处 `console.warn` 改为使用 Host logger，缺失时回退 `console`。
+- **`/workspace` 拒绝文案**：提示先执行 `/workspacelist` 查看可选目录。
+
+### 文档
+
+- README（中英）新增「插件配置项」表：`inboundFileMaxBytes`、`tarballMaxBytes`、`allowGuestChat`、
+  `guestAgentPreset`、`botAgent`。
+
+### 测试
+
+- 新增 `test/limits.test.mjs`、`test/delivery-target-validation.test.mjs`，补充访客预设 fail-closed 与会话归位用例。
+
 ## 1.3.9 — 2026-11-27
 
 ### 新增

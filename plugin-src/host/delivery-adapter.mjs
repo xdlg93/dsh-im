@@ -461,6 +461,37 @@ export function createDeliveryAdapter({
       normalizeDeliveryTarget(channel, replacement, { targetIdRequired: false }),
     ),
     deleteTarget: (botId, targetId) => workspaces.deleteDeliveryTarget(botId, targetId),
+    /**
+     * Reject a target this bot never talked to.
+     *
+     * QQ and WeChat openids are per-account: an id copied from another bot (or a
+     * group member who never wrote to this one) has no conversation to send into,
+     * and the platform answers with an opaque rejection. Saving the target is the
+     * moment to say so. Existing targets are not re-checked.
+     */
+    async validateTargetRoute(botId, target) {
+      const route = target?.route ?? {};
+      const nativeId = channel === 'qq'
+        ? (target?.kind === 'group' ? route.groupOpenId : route.userOpenId)
+        : route.toUserId;
+      if (typeof nativeId !== 'string' || !nativeId.trim()) return;
+      let sessions;
+      try {
+        sessions = stateSessions(await stateFor(botId));
+      } catch {
+        return;
+      }
+      // `snapshot().sessions` maps conversation key → session id, so the key is
+      // the presence test: a bot that never talked to this account has no entry.
+      if (!sessions) return;
+      const key = channel === 'qq'
+        ? `${target.kind === 'group' ? 'group' : 'c2c'}:${nativeId.trim()}`
+        : `direct:${nativeId.trim()}`;
+      if (Object.hasOwn(sessions, key)) return;
+      const error = new Error('This account has no conversation with the bot yet');
+      error.code = 'target-unreachable';
+      throw error;
+    },
     async sendText(botId, target, text, options = {}) {
       const normalized = normalizeDeliveryTarget(channel, targetWithoutSessionSync(target));
       if (typeof coreController.sendProactiveText !== 'function') {

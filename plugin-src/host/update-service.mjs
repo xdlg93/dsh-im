@@ -7,6 +7,7 @@ import semver from 'semver';
 import manifest from '../../package.json' with { type: 'json' };
 import { withSessionBindingLock } from '../../src/channels/shared/session-binding-lock.mjs';
 import { NPM_REGISTRY, PACKAGE_NAME } from './update-runtime.mjs';
+import { DEFAULT_TARBALL_MAX_BYTES, normalizeByteLimit } from '../../src/channels/shared/limits.mjs';
 
 const ACTIVE_STATES = new Set(['installing', 'verifying']);
 const JOB_STATES = new Set([...ACTIVE_STATES, 'restart-required', 'completed', 'failed', 'interrupted']);
@@ -70,8 +71,6 @@ export async function fetchNpmRelease(fetchImpl = globalThis.fetch, timeoutMs = 
   }
 }
 
-/** Largest release tarball this updater will buffer. */
-const TARBALL_MAX_BYTES = 32 * 1024 * 1024;
 
 /** The plugin index this fork publishes; it names git sources, not npm tarballs. */
 export const RELEASE_INDEX_URL = 'https://xdlg93.github.io/dsh-im/index.json';
@@ -261,7 +260,10 @@ export function createUpdateService({
   checkTimeoutMs = 10_000,
   confirmationTtlMs = 10 * 60_000,
   installTimeoutMs = 15 * 60_000,
+  tarballMaxBytes = DEFAULT_TARBALL_MAX_BYTES,
 } = {}) {
+  // A configured cap replaces the constant; a nonsense value keeps the default.
+  const tarballLimit = normalizeByteLimit(tarballMaxBytes, DEFAULT_TARBALL_MAX_BYTES);
   const queue = {};
   let checked = null;
   let checking = null;
@@ -484,14 +486,14 @@ export function createUpdateService({
     // A tarball is a few megabytes; refuse an index entry that asks for more
     // before the whole body is buffered.
     const declared = Number(response.headers?.get?.('content-length'));
-    if (Number.isFinite(declared) && declared > TARBALL_MAX_BYTES) throw updateError('tgz-too-large');
+    if (Number.isFinite(declared) && declared > tarballLimit) throw updateError('tgz-too-large');
     let bytes;
     try {
       bytes = Buffer.from(await response.arrayBuffer());
     } catch {
       throw updateError('install-failed');
     }
-    if (bytes.length > TARBALL_MAX_BYTES) throw updateError('tgz-too-large');
+    if (bytes.length > tarballLimit) throw updateError('tgz-too-large');
     const actual = createHash('sha256').update(bytes).digest('hex');
     if (actual !== expected) throw updateError('tgz-integrity');
     await mkdir(paths.downloads, { recursive: true, mode: 0o700 });

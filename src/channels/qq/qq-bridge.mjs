@@ -1,3 +1,4 @@
+import { DEFAULT_INBOUND_FILE_MAX_BYTES, normalizeByteLimit } from '../shared/limits.mjs';
 import { captureGroupHistory } from '../shared/group-history.mjs';
 import { SESSION_NAV_HELP_LINES } from '../shared/command-catalog.mjs';
 import { BusyMessageDispatcher, canAutomaticallySteer } from '../shared/busy-message-dispatcher.mjs';
@@ -77,6 +78,7 @@ import {
 import {
   COMMAND_PERMISSION_DENIED_MESSAGE,
   GUEST_CHAT_DENIED_MESSAGE,
+  GUEST_PRESET_UNAVAILABLE_MESSAGE,
   evaluateInboundAccess,
 } from '../shared/inbound-access.mjs';
 import { ApiError } from '@tencent-connect/qqbot-nodejs';
@@ -94,7 +96,6 @@ function interactionResolvedText() {
 }
 const DEFAULT_FILE_UPLOAD_TIMEOUT_MS = 120_000;
 /** Largest inbound file this bridge will pull into memory. */
-const QQ_INBOUND_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
 export const QQ_IMAGE_HOSTS = Object.freeze([
   '.myqcloud.com',
@@ -230,18 +231,18 @@ function qqReplyReference(message) {
  * cap. Following a redirect here would let a forged payload reach an internal
  * address, and an uncapped body would let a large file exhaust memory.
  */
-async function fetchQqFileBuffer(url, { fetchImpl, signal, maxBytes }) {
+async function fetchQqFileBuffer(url, { fetchImpl, signal, maxBytes, inboundFileMaxBytes }) {
   const normalizedUrl = url.startsWith('//') ? `https:${url}` : url;
   return fetchImageBuffer(normalizedUrl, {
     fetchImpl,
     signal,
-    maxBytes: maxBytes ?? QQ_INBOUND_FILE_MAX_BYTES,
+    maxBytes: maxBytes ?? inboundFileMaxBytes,
     allowedHosts: QQ_IMAGE_HOSTS,
   });
 }
 
 /** Convert QQ's attachment metadata into lazily downloaded image references. */
-export function qqInboundMessage(message, { fetchImpl = fetch } = {}) {
+export function qqInboundMessage(message, { fetchImpl = fetch, inboundFileMaxBytes } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
   const images = [];
   const files = [];
@@ -273,7 +274,7 @@ export function qqInboundMessage(message, { fetchImpl = fetch } = {}) {
       ...(Number.isFinite(declaredSize) && declaredSize >= 0 ? { size: declaredSize } : {}),
       load: ({ signal, maxBytes } = {}) => {
         if (!url) throw new Error('QQ file attachment has no download URL');
-        return fetchQqFileBuffer(url, { fetchImpl, signal, maxBytes });
+        return fetchQqFileBuffer(url, { fetchImpl, signal, maxBytes, inboundFileMaxBytes });
       },
     });
   }
@@ -511,6 +512,7 @@ export class QqHarnessBridge {
   #menuTasks = new Map();
   #workspaceRoots;
   #guestAgentPreset;
+  #inboundFileMaxBytes;
 
   constructor({
     bot,
@@ -530,6 +532,8 @@ export class QqHarnessBridge {
     workspaceRoots = [],
     // Preset a non-owner chat runs under; null keeps everyone on the bot's own.
     guestAgentPreset = null,
+    // Largest inbound file this bridge pulls into memory; the plugin config sets it.
+    inboundFileMaxBytes = DEFAULT_INBOUND_FILE_MAX_BYTES,
   }) {
     if (!bot || typeof bot.sendText !== 'function') throw new TypeError('QQ bot client is required');
     if (!ownerUserOpenid) throw new TypeError('QQ scanner identity is required');
@@ -553,6 +557,7 @@ export class QqHarnessBridge {
       .filter((path) => typeof path === 'string' && path.startsWith('/')));
     this.#guestAgentPreset = typeof guestAgentPreset === 'string' && guestAgentPreset.trim()
       ? guestAgentPreset.trim() : null;
+    this.#inboundFileMaxBytes = normalizeByteLimit(inboundFileMaxBytes, DEFAULT_INBOUND_FILE_MAX_BYTES);
     this.#deferred = createDeferredDeliveryCoordinator({ harness, state, signal, logger,
       finalAnswerOnly: true,
       deliver: (entry, outcome) => this.#deliverDeferredOutcome(entry, outcome),
@@ -572,7 +577,7 @@ export class QqHarnessBridge {
 
   accept(message) {
     if (!this.#groupHistory || message?.kind !== 'group') return this.#accept(message);
-    const normalized = { ...qqInboundMessage(message, { fetchImpl: this.#fetchImpl }), kind: 'group',
+    const normalized = { ...qqInboundMessage(message, { fetchImpl: this.#fetchImpl, inboundFileMaxBytes: this.#inboundFileMaxBytes }), kind: 'group',
       senderId: message.senderId, senderIsBot: message.senderIsBot, addressed: isQqMessageAddressed(message) };
     return captureGroupHistory(this.#groupHistory, normalized, {
       channel: 'qq', scope: `app:${this.#bot.appId}`, groupId: message.groupOpenid,
@@ -804,7 +809,7 @@ export class QqHarnessBridge {
     const addressed = isQqMessageAddressed(message);
     const preparedMessage = addressed
       ? prefetchInboundFiles(
-          qqInboundMessage(message, { fetchImpl: this.#fetchImpl }),
+          qqInboundMessage(message, { fetchImpl: this.#fetchImpl, inboundFileMaxBytes: this.#inboundFileMaxBytes }),
           { signal: this.#signal },
         )
       : undefined;
@@ -1167,12 +1172,15 @@ export class QqHarnessBridge {
     task = Promise.resolve().then(async () => {
       if (this.#state.hasSeen(messageId)) return;
       await this.#state.markSeen(messageId);
-      if (access.reason === 'command-not-allowed' || access.reason === 'guest-chat-disabled') {
+      if (access.reason === 'command-not-allowed' || access.reason === 'guest-chat-disabled'
+        || access.reason === 'guest-preset-unavailable') {
         this.#status.messagesReceived += 1;
         this.#status.lastMessageAt = new Date().toISOString();
         await this.#bot.sendText(message.replyTarget, t(access.reason === 'guest-chat-disabled'
           ? GUEST_CHAT_DENIED_MESSAGE
-          : COMMAND_PERMISSION_DENIED_MESSAGE));
+          : access.reason === 'guest-preset-unavailable'
+            ? GUEST_PRESET_UNAVAILABLE_MESSAGE
+            : COMMAND_PERMISSION_DENIED_MESSAGE));
         this.#status.messagesReplied += 1;
         this.#status.lastReplyAt = new Date().toISOString();
       } else {
@@ -1259,7 +1267,7 @@ export class QqHarnessBridge {
 
     const target = message.replyTarget;
     const promptMessage = preparedMessage
-      ?? qqInboundMessage(message, { fetchImpl: this.#fetchImpl });
+      ?? qqInboundMessage(message, { fetchImpl: this.#fetchImpl, inboundFileMaxBytes: this.#inboundFileMaxBytes });
     const text = promptMessage.content;
     const hasImages = hasInboundImages(promptMessage);
     const hasFiles = hasInboundFiles(promptMessage);
@@ -1405,6 +1413,7 @@ export class QqHarnessBridge {
         // already own.
         await this.#markPendingSubmitted(key, messageId);
         ({ answer, artifacts = [] } = await askInWorkspaceSession({
+          logger: this.#logger,
           onNotice: (notice) => this.#bot.sendText(target, notice),
           deferredDelivery: () => ({ coordinator: this.#deferred, target: deferredQqTarget(message, target, acceptedAt) }),
           harness: this.#harness,

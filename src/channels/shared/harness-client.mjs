@@ -1429,6 +1429,32 @@ export class HarnessClient {
     return sameWorkspacePath(workspace, this.#ungroupedWorkspace);
   }
 
+  /**
+   * Resolve (and register) the Workspace that owns one directory.
+   *
+   * A Session created through `cwd` is recorded without Workspace membership, so
+   * the sidebar files it under "未分组". Creating it through `workspaceId` instead
+   * attaches it to the Workspace, which is where a reader looks for it.
+   *
+   * @param workspace - absolute directory the Session runs in.
+   * @param rpcOptions - transport options forwarded to every RPC.
+   * @returns the Workspace id, or null when the Host has no Workspace registry.
+   */
+  async workspaceIdForDirectory(workspace, rpcOptions = {}) {
+    if (typeof workspace !== 'string' || !workspace.startsWith('/')) return null;
+    try {
+      const { items } = await this.rpc('workspace.list', {}, 30_000, rpcOptions);
+      if (!Array.isArray(items)) return null;
+      const existing = items.find((item) => item.path === workspace);
+      if (existing?.workspaceId) return existing.workspaceId;
+      const created = await this.rpc('workspace.create', { path: workspace }, 30_000, rpcOptions);
+      return created?.workspace?.workspaceId ?? null;
+    } catch {
+      // A Host without the Workspace RPC keeps the historical cwd behaviour.
+      return null;
+    }
+  }
+
   async workspaceId(options = {}) {
     const { workspace = this.#workspace, ...rpcOptions } = options;
     const { items } = await this.rpc('workspace.list', {}, 30_000, rpcOptions);
@@ -1452,9 +1478,13 @@ export class HarnessClient {
     const ungrouped = await this.isUngroupedWorkspace(workspace);
     if (ungrouped) await mkdir(workspace, { recursive: true });
     await this.ensureRunning(rpcOptions);
-    const payload = ungrouped
+    // Always create through the Workspace id when the Host has one, so the new
+    // Session lands in that Workspace instead of the "未分组" bucket. `cwd` stays
+    // the fallback for a Host without the Workspace RPC.
+    const workspaceId = await this.workspaceIdForDirectory(workspace, rpcOptions);
+    const payload = workspaceId === null
       ? { cwd: workspace }
-      : { workspaceId: await this.workspaceId(rpcOptions) };
+      : { workspaceId };
     const agentPreset = requestedPreset !== undefined ? requestedPreset : this.#agentPreset;
     if (agentPreset != null) payload.agentPreset = agentPreset;
     // The caller may name the Session: it then knows the identity before the

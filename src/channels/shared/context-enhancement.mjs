@@ -1,3 +1,9 @@
+// Warnings follow the Host logger when the caller supplies one; console stays
+// the fallback for a direct module use (tests, scripts).
+function logWarning(logger, ...args) {
+  (logger?.warn ?? console.warn).call(logger ?? console, ...args);
+}
+
 // Shared by the Host and settings UI; keep this module browser-compatible.
 export const CONTEXT_ENHANCEMENT_FIELDS = Object.freeze([
   'channel', 'conversationType', 'senderId', 'senderName', 'conversationTitle',
@@ -138,7 +144,7 @@ export function normalizeContextEnhancementConfig(input) {
 }
 
 /** Capture before queueing. The off path reads only the applicable switch. */
-export function captureContextEnhancement(provider, conversationType) {
+export function captureContextEnhancement(provider, conversationType, logger = null) {
   if (conversationType !== 'group' && conversationType !== 'direct') return null;
   try {
     const settings = provider?.getSettings?.();
@@ -293,7 +299,7 @@ function sourceString(value, field) {
   return normalized;
 }
 
-function sourceBlock(snapshot, sourceFactory) {
+function sourceBlock(snapshot, sourceFactory, logger = null) {
   const { fields } = snapshot.config;
   const needsSource = fields.some((field) => [
     'channel', 'senderId', 'senderName', 'conversationTitle', 'chatId', 'threadId',
@@ -316,7 +322,7 @@ function sourceBlock(snapshot, sourceFactory) {
         // read: say so once, because the omitted field is otherwise
         // indistinguishable from a channel that supplies none.
         warnedMissingSentAt = true;
-        console.warn('[dsh-im] a published sentAt was unusable and was omitted from the block');
+        logWarning(logger, '[dsh-im] a published sentAt was unusable and was omitted from the block');
       }
       continue;
     }
@@ -352,14 +358,14 @@ function guidanceBlock(guidance) {
  *   factory and moment are used, so a `sentAt` selection cannot be lost by
  *   passing only its `.snapshot`.
  */
-export function enhanceContextContent(content, snapshot, sourceFactory) {
+export function enhanceContextContent(content, snapshot, sourceFactory, logger = null) {
   if (!snapshot) return content;
   // A capture is `{snapshot, source}`; a bare scope is `{config, ...}`.
   const scope = snapshot.config ? snapshot : snapshot.snapshot;
   if (!scope?.config) return content;
   const factory = sourceFactory ?? (snapshot.config ? undefined : snapshot.source);
   try {
-    const blocks = [sourceBlock(scope, factory), guidanceBlock(scope.config.guidance)]
+    const blocks = [sourceBlock(scope, factory, logger), guidanceBlock(scope.config.guidance)]
       .filter(Boolean);
     if (blocks.length === 0) return content;
     const prefix = blocks.join(INJECTED_CONTEXT_SEPARATOR);

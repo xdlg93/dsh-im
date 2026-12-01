@@ -87,6 +87,9 @@ export function accessPolicyProvider(workspaces, botId, { channel, config, equal
     // Guest chat is opt-in: without it an allowlisted sender may run commands but
     // cannot start a turn, because tools are not sandboxed per sender.
     allowsGuestChat: () => config.allowGuestChat === true,
+    // Guest chat also needs the tool-less preset; without it a guest turn would
+    // inherit the bot's tools, so the inbound gate refuses instead.
+    hasGuestPreset: () => typeof config.guestAgentPreset === 'string' && config.guestAgentPreset.trim() !== '',
     isPrivileged(senderIds, conversationType) {
       if (!['direct', 'group'].includes(conversationType)) return false;
       const candidates = Array.isArray(senderIds) ? senderIds : [senderIds];

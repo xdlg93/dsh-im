@@ -202,6 +202,7 @@ export class QqRuntime {
       signal: controller.signal,
       workspaceRoots: this.#config.workspaceRoots ?? [],
       guestAgentPreset: this.#config.guestAgentPreset ?? null,
+      inboundFileMaxBytes: this.#config.inboundFileMaxBytes,
     });
     const botMentionIds = new Set([this.#config.appId]);
     bot.use(async (ctx, next) => {

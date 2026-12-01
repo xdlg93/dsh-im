@@ -506,6 +506,7 @@ export class BotWorkspaceStore {
   #path;
   #defaultWorkspace;
   #ungroupedWorkspace;
+  #logger;
   #groupByAgentPreset;
   #version = 1;
   #workspaces = {};
@@ -534,12 +535,25 @@ export class BotWorkspaceStore {
   #writeQueue = Promise.resolve();
   #botQueues = new Map();
 
-  constructor(path, { defaultWorkspace = defaultImWorkspace(), ungroupedWorkspace, groupByAgentPreset = false } = {}) {
+  constructor(path, {
+    defaultWorkspace = defaultImWorkspace(),
+    ungroupedWorkspace,
+    groupByAgentPreset = false,
+    // The Host logger when the caller has one; console stays the fallback for a
+    // direct store use (tests, scripts).
+    logger = null,
+  } = {}) {
     if (typeof path !== 'string' || !path) throw new TypeError('workspace store path is required');
     this.#path = path;
     this.#defaultWorkspace = resolve(defaultWorkspace);
     this.#ungroupedWorkspace = ungroupedWorkspace;
     this.#groupByAgentPreset = groupByAgentPreset === true;
+    this.#logger = logger;
+  }
+
+  /** Warnings go through the Host logger so they carry its level and prefix. */
+  #warn(...args) {
+    (this.#logger?.warn ?? console.warn).call(this.#logger ?? console, ...args);
   }
 
   async load() {
@@ -686,7 +700,7 @@ export class BotWorkspaceStore {
       const workspace = reuse ? existing.workspace : resolve(base, conversationDirectoryName(conversationKey, config, timestamp, `${this.#path}:${id}`));
       try { await prepareDirectoryPath(base, workspace); }
       catch (error) {
-        console.warn('[dsh-im] conversation directory preparation failed:', error?.message ?? error);
+        this.#warn('[dsh-im] conversation directory preparation failed:', error?.message ?? error);
         return { warning: '会话目录未生效：无法创建目录（权限或磁盘空间不足）；本次仍在原工作区运行。' };
       }
       const entries = { ...(this.#sessionDirectories[id] ?? {}), [conversationKey]: {
@@ -711,7 +725,7 @@ export class BotWorkspaceStore {
         else delete this.#sessionDirectories[id];
         if (previousOverrides) this.#conversationWorkspaces[id] = previousOverrides;
         else delete this.#conversationWorkspaces[id];
-        console.warn('[dsh-im] conversation directory switch failed:', error?.message ?? error);
+        this.#warn('[dsh-im] conversation directory switch failed:', error?.message ?? error);
         return { warning: '会话目录未生效：无法切换目录；本次仍在原工作区运行。' };
       }
       return { workspace };
@@ -1946,9 +1960,11 @@ export function observeBotWorkspaceRemovals(
 
 export function createBotWorkspaceScope(
   harness,
-  { botId, workspaces, state, agentPresetCatalog, dsBot } = {},
+  { botId, workspaces, state, agentPresetCatalog, dsBot, logger = null } = {},
 ) {
   if (!harness || !workspaces || !state) throw new TypeError('harness, workspaces, and state are required');
+  // The Host logger when the channel supplies one, console otherwise.
+  const logWarn = (...args) => (logger?.warn ?? console.warn).call(logger ?? console, ...args);
   const incarnation = workspaces.incarnationFor(botId);
   const isCurrentScope = () => workspaces.has(botId)
     && workspaces.incarnationFor(botId) === incarnation;
@@ -2514,7 +2530,7 @@ export function createBotWorkspaceScope(
               await state.appendRing?.(conversationKey, registered.entry.n);
             }
           } catch (error) {
-            console.warn('[dsh-im] unable to record the session in the navigation ring:', error?.message ?? error);
+            logWarn('[dsh-im] unable to record the session in the navigation ring:', error?.message ?? error);
           }
           return {
             ...adopted,
@@ -2909,10 +2925,13 @@ export function createWorkspaceAwareController(controller, {
   agentPresetCatalog,
   modelCatalog,
   validateAccessPolicyForBot,
+  logger = null,
 } = {}) {
   if (!controller || !workspaces || typeof stateFor !== 'function') {
     throw new TypeError('controller, workspaces, and stateFor are required');
   }
+  // Warnings follow the Host logger when the channel supplies one.
+  const logWarn = (...args) => (logger?.warn ?? console.warn).call(logger ?? console, ...args);
   const transitions = new Map();
   const withBotTransition = (botId, operation) => {
     const previous = transitions.get(botId) ?? Promise.resolve();
@@ -3159,7 +3178,7 @@ export function createWorkspaceAwareController(controller, {
           await state.clearSessions();
         } catch (error) {
           if (controller.diagnostics) cleanupWarning(error, 'state.cleanup');
-          else console.warn('[dsh-im] ignored session cleanup failure while deleting bot:', extractConnectionEvidence(error).details);
+          else logWarn('[dsh-im] ignored session cleanup failure while deleting bot:', extractConnectionEvidence(error).details);
         }
       },
     });

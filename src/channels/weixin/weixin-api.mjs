@@ -7,6 +7,7 @@ import {
 } from 'node:crypto';
 
 import manifest from '../../../package.json' with { type: 'json' };
+import { DEFAULT_INBOUND_FILE_MAX_BYTES } from '../shared/limits.mjs';
 import { fetchImageBuffer } from '../shared/image-prompt.mjs';
 
 export const WEIXIN_QR_BASE_URL = 'https://ilinkai.weixin.qq.com/';
@@ -17,7 +18,6 @@ export const DEFAULT_WEIXIN_MAX_MESSAGE_CHARS = 1_800;
 
 const WEIXIN_CDN_HOST = 'novac2c.cdn.weixin.qq.com';
 /** Largest inbound WeChat file this client will pull into memory. */
-const WEIXIN_INBOUND_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
 const ILINK_APP_ID = 'bot';
 const ILINK_CLIENT_VERSION = (2 << 16) | (4 << 8) | 6;
@@ -216,12 +216,12 @@ export function extractWeixinImages(message, { fetchImpl = fetch } = {}) {
  * WeChat CDN host, blocked from redirecting, and capped in size; an unbounded
  * `arrayBuffer()` would let a large or forged payload exhaust memory.
  */
-async function fetchWeixinFileCiphertext(url, { fetchImpl, signal, maxBytes }) {
+async function fetchWeixinFileCiphertext(url, { fetchImpl, signal, maxBytes, inboundFileMaxBytes }) {
   try {
     return await fetchImageBuffer(url, {
       fetchImpl,
       signal,
-      maxBytes: maxBytes ?? WEIXIN_INBOUND_FILE_MAX_BYTES,
+      maxBytes: maxBytes ?? inboundFileMaxBytes,
       allowedHosts: [WEIXIN_CDN_HOST],
     });
   } catch (error) {
@@ -234,7 +234,7 @@ async function fetchWeixinFileCiphertext(url, { fetchImpl, signal, maxBytes }) {
 }
 
 /** Convert native iLink file items into lazily downloaded, decrypted file references. */
-export function extractWeixinFiles(message, { fetchImpl = fetch } = {}) {
+export function extractWeixinFiles(message, { fetchImpl = fetch, inboundFileMaxBytes = DEFAULT_INBOUND_FILE_MAX_BYTES } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('fetchImpl must be a function');
   const files = [];
   for (const item of message?.item_list ?? []) {
@@ -248,7 +248,7 @@ export function extractWeixinFiles(message, { fetchImpl = fetch } = {}) {
         signal?.throwIfAborted();
         const key = parseWeixinImageAesKey(fileItem);
         const url = weixinImageDownloadUrl(fileItem.media);
-        const ciphertext = await fetchWeixinFileCiphertext(url, { fetchImpl, signal, maxBytes });
+        const ciphertext = await fetchWeixinFileCiphertext(url, { fetchImpl, signal, maxBytes, inboundFileMaxBytes });
         signal?.throwIfAborted();
         return decryptWeixinImage(ciphertext, key);
       },
@@ -538,6 +538,7 @@ function validateLoginResponse(value) {
 
 export function createWeixinApi({
   fetchImpl = fetch,
+  inboundFileMaxBytes = DEFAULT_INBOUND_FILE_MAX_BYTES,
   uploadFetchImpl = fetchImpl,
   // Operators can pin the announced client id if the platform asks for one.
   botAgent = WEIXIN_BOT_AGENT,

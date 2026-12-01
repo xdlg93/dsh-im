@@ -42,7 +42,11 @@ export function createUpdateRpcHandler(service) {
 
 export function installUpdateRpc(ctx, options = {}) {
   const runtime = options.runtime ?? createUpdateRuntime({ ctx, moduleUrl: import.meta.url });
-  const service = options.service ?? createUpdateService({ runtime });
+  const service = options.service ?? createUpdateService({
+    runtime,
+    // The tarball cap is a plugin option; the service validates it.
+    ...(options.config?.tarballMaxBytes === undefined ? {} : { tarballMaxBytes: options.config.tarballMaxBytes }),
+  });
   const dispose = registerManagementRpc(ctx, UPDATE_RPC_CHANNEL, createUpdateRpcHandler(service), {
     authority: options.authority,
   });

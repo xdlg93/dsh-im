@@ -357,6 +357,16 @@ When `DSH_HOME` is set, it replaces `~/.dsh` above; the plugin's own `dshHome` o
   which the `botAgent` plugin option can override; a protocol or policy change on
   the platform may require a follow-up here.
 
+### Plugin options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `inboundFileMaxBytes` | 50 MB | Cap for one inbound file on either channel; anything larger is refused. 1 KiB–1 GiB, an invalid value falls back |
+| `tarballMaxBytes` | 32 MB | Cap for the release tarball the updater downloads (`tgz-too-large`) |
+| `allowGuestChat` | `false` | Whether non-owners may chat; guest sessions are created under the tool-less preset |
+| `guestAgentPreset` | `dsh-im-guest` | Preset id for guest sessions; naming your own skips the built-in registration |
+| `botAgent` | `DeepSeekHarness/dsh-im-<version>` | Client id announced to WeChat iLink |
+
 Privacy and security boundaries:
 
 - QR-scanned tokens and secrets go only to the local Harness Host and its protected credential store. The browser sees QR codes, masked state, and the bot list; no RPC response ever returns raw credentials.

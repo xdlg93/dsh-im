@@ -228,7 +228,7 @@ export function createImHostPlugin(internals = {}) {
         }
       }
       try {
-        startUpdate(ctx, { authority: config.rpcAuthority });
+        startUpdate(ctx, { authority: config.rpcAuthority, config });
       } catch (error) {
         logger.error?.('[dsh-im] failed to activate update management; continuing with channels', error);
       }

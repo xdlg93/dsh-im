@@ -12,6 +12,8 @@ const DELIVERY_ERROR_STATUS = Object.freeze({
   'invalid-target': 422,
   'bot-not-connected': 503,
   'target-rejected': 422,
+  'openid-mismatch': 422,
+  'target-unreachable': 502,
   'delivery-failed': 502,
   cancelled: 408,
 });

@@ -66,7 +66,7 @@ test('directory failures propagate without falling back to the Host working dire
   await assert.rejects(client.createSession());
 });
 
-test('default and symlink sessions stay ungrouped; a selected project keeps normal grouping', async (t) => {
+test('every session is created through its workspace so it is not left ungrouped', async (t) => {
   const { root, workspace, client } = await fixture(t);
   const alias = join(root, 'alias');
   if (!await symlinkOrSkip(t, workspace, alias, 'dir')) return;
@@ -74,15 +74,21 @@ test('default and symlink sessions stay ungrouped; a selected project keeps norm
   client.rpc = async (method, payload) => {
     calls.push({ method, payload });
     if (method === 'workspace.list') return { items: [] };
-    if (method === 'workspace.create') return { workspace: { workspaceId: 'project' } };
+    if (method === 'workspace.create') {
+      return { workspace: { workspaceId: `ws-${payload.path.split('/').pop()}` } };
+    }
     assert.equal(method, 'session.create');
     return { sessionId: 'session-' + calls.length };
   };
   await client.createSession();
   await client.createSession({ workspace: alias, agentPreset: 'custom' });
   assert.deepEqual(calls, [
-    { method: 'session.create', payload: { cwd: workspace } },
-    { method: 'session.create', payload: { cwd: alias, agentPreset: 'custom' } },
+    { method: 'workspace.list', payload: {} },
+    { method: 'workspace.create', payload: { path: workspace } },
+    { method: 'session.create', payload: { workspaceId: `ws-${workspace.split('/').pop()}` } },
+    { method: 'workspace.list', payload: {} },
+    { method: 'workspace.create', payload: { path: alias } },
+    { method: 'session.create', payload: { workspaceId: 'ws-alias', agentPreset: 'custom' } },
   ]);
   calls.length = 0;
   const project = join(root, 'project');
@@ -91,13 +97,34 @@ test('default and symlink sessions stay ungrouped; a selected project keeps norm
   assert.deepEqual(calls, [
     { method: 'workspace.list', payload: {} },
     { method: 'workspace.create', payload: { path: project } },
-    { method: 'session.create', payload: { workspaceId: 'project' } },
+    { method: 'session.create', payload: { workspaceId: 'ws-project' } },
   ]);
   calls.length = 0;
   await rm(workspace, { recursive: true });
   await client.createSession({ workspace });
   assert.equal((await stat(workspace)).isDirectory(), true);
-  assert.deepEqual(calls, [{ method: 'session.create', payload: { cwd: workspace } }]);
+  // The directory is recreated before the Workspace is resolved again.
+  assert.deepEqual(calls, [
+    { method: 'workspace.list', payload: {} },
+    { method: 'workspace.create', payload: { path: workspace } },
+    { method: 'session.create', payload: { workspaceId: `ws-${workspace.split('/').pop()}` } },
+  ]);
+});
+
+test('a Host without the workspace RPC still creates the session through cwd', async (t) => {
+  const { workspace, client } = await fixture(t);
+  const calls = [];
+  client.rpc = async (method, payload) => {
+    calls.push({ method, payload });
+    // Only the Workspace RPC is missing; the Session RPC still answers.
+    if (method === 'workspace.list') throw new Error('unknown method');
+    return { sessionId: 'session-1' };
+  };
+  await client.createSession({ workspace });
+  assert.deepEqual(calls, [
+    { method: 'workspace.list', payload: {} },
+    { method: 'session.create', payload: { cwd: workspace } },
+  ]);
 });
 
 test('default session listing merges explicit membership with ungrouped cwd matches only', async (t) => {

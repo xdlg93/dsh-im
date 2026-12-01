@@ -1,3 +1,9 @@
+// Warnings follow the Host logger when the caller supplies one; console stays
+// the fallback for a direct module use (tests, scripts).
+function logWarning(logger, ...args) {
+  (logger?.warn ?? console.warn).call(logger ?? console, ...args);
+}
+
 import { createHash } from 'node:crypto';
 import { mkdir, realpath, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -33,14 +39,14 @@ export async function prepareDirectoryPath(base, directory) {
   return target;
 }
 
-export async function ensureConversationDirectory({ baseWorkspace, conversationKey, config, sessionTimestamp }) {
+export async function ensureConversationDirectory({ baseWorkspace, conversationKey, config, sessionTimestamp, logger = null }) {
   const normalized = validateConversationDirectory(config);
   const directory = resolve(baseWorkspace, conversationDirectoryName(conversationKey, normalized, sessionTimestamp));
   try {
     await prepareDirectoryPath(baseWorkspace, directory);
     return { workspace: directory };
   } catch (error) {
-    console.warn('[dsh-im] conversation directory preparation failed:', error?.message ?? error);
+    logWarning(logger, '[dsh-im] conversation directory preparation failed:', error?.message ?? error);
     return { warning: '会话目录未生效：无法创建目录（权限或磁盘空间不足）；本次仍在原工作区运行。' };
   }
 }

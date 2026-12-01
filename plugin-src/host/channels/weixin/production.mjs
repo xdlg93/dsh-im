@@ -21,6 +21,7 @@ import {
   observeBotWorkspaceRemovals,
 } from '../../../../src/channels/shared/bot-workspace-store.mjs';
 import { adoptDshWorkspace, dshWorkspacePaths, legacyImWorkspaces, prepareBotWorkspace } from '../../../../src/channels/shared/default-workspace.mjs';
+import { resolveSizeLimits } from '../../../../src/channels/shared/limits.mjs';
 import { listAgentPresetCatalog } from '../../../../src/channels/shared/agent-preset.mjs';
 import { listModelCatalog } from '../../../../src/channels/shared/model-setting.mjs';
 import { createDeliveryAdapter } from '../../delivery-adapter.mjs';
@@ -102,6 +103,7 @@ export async function createProductionController(ctx, config = {}, internals = {
   const Runtime = internals.Runtime ?? WeixinRuntime;
   let uploadDispatcher;
   const api = internals.api ?? createWeixinApi({
+    inboundFileMaxBytes: resolveSizeLimits(config).inboundFileMaxBytes,
     // The announced client id is configurable: a platform policy change should
     // not require a code change.
     ...(typeof config.botAgent === 'string' && config.botAgent.trim()
@@ -217,7 +219,7 @@ export async function createProductionController(ctx, config = {}, internals = {
         api,
         // The command layer refuses a switch it cannot verify, so the runtime
         // needs the directories this Host treats as workspaces.
-        config: { ...accountConfig, workspaceRoots: workspaceRoots(config, ctx) },
+        config: { ...accountConfig, workspaceRoots: workspaceRoots(config, ctx), inboundFileMaxBytes: resolveSizeLimits(config).inboundFileMaxBytes },
         token,
         harness: workspaceScope.harness,
         state: workspaceScope.state,
