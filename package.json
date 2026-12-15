@@ -99,7 +99,7 @@
   },
   "engines": {
     "node": ">=22.19",
-    "dsh": "^0.2.2-rc.5"
+    "dsh": "^0.2.2-rc.5 || ^0.3.0-rc.1"
   },
   "dependencies": {
     "@tencent-connect/qqbot-connector": "1.2.0",
