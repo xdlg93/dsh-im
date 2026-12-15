@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1
+
+- Accept DSH 0.3.0-rc.1: widen `engines.dsh` so the bundle loads on the 0.3 line.
+
+
 本文件只记录本 fork（[xdlg93/dsh-im](https://github.com/xdlg93/dsh-im)）的变更。上游 [xmanrui/dsh-im](https://github.com/xmanrui/dsh-im) 的历史版本记录不在此维护，需要追溯请查看上游仓库。
 
 版本号遵循语义化版本；`1.0.0` 是本 fork 的起点，与上游 5.10.0 没有版本号对应关系。
