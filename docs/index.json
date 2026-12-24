@@ -53,6 +53,20 @@
       },
       "versions": [
         {
+          "version": "1.4.2",
+          "publishTimestamp": 1798085618,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xdlg93/dsh-im",
+            "commit": "6996fe2171ef9b058c63e010311edd1e40e926a4"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.5.0"
+          },
+          "tgz": "https://xdlg93.github.io/dsh-im/pkg/dsh-im-1.4.2.tgz",
+          "tgzSha256": "e612d5a8558b800b687a0353d5b53b9c597b8844f7c1bfef137e52ec09a6ef43"
+        },
+        {
           "version": "1.4.1",
           "publishTimestamp": 1797314502,
           "source": {
