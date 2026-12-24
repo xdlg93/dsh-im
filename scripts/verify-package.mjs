@@ -81,12 +81,18 @@ if (typeof compatibility.dsh !== 'string'
   throw new Error('dsh.compatibility.dsh must name a release that dshReleases marks compatible');
 }
 const { satisfies } = await import('semver');
-for (const accepted of ['0.2.2-rc.5', '0.2.2', '0.2.9']) {
+// The declaration spans every 0.2 / 0.3 / 0.4 release, prereleases included,
+// because a future DSH release is a declaration problem, not a code problem.
+for (const accepted of [
+  '0.2.2-rc.5', '0.2.2', '0.2.3-alpha.2', '0.2.9',
+  '0.3.0-rc.1', '0.3.0', '0.3.7',
+  '0.4.0-alpha.1', '0.4.9', '0.4.9-rc.1', '0.5.0-rc.1',
+]) {
   if (!satisfies(accepted, manifest.engines.dsh, { includePrerelease: true })) {
     throw new Error(`engines.dsh must accept DSH ${accepted}`);
   }
 }
-for (const rejected of ['0.2.2-rc.4', '0.2.1', '0.3.0']) {
+for (const rejected of ['0.2.2-rc.4', '0.2.1', '0.1.9', '0.5.0', '0.6.0']) {
   if (satisfies(rejected, manifest.engines.dsh, { includePrerelease: true })) {
     throw new Error(`engines.dsh must not accept DSH ${rejected}`);
   }

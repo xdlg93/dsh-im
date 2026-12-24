@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.2 — 2026-12-24
+
+### 变更
+
+- **DSH 兼容声明统一放宽为一条范围**：`engines.dsh` 从按版本线枚举的
+  `^0.2.2-rc.5 || ^0.3.0-rc.1 || ^0.4.0-alpha.1` 改为 **`>=0.2.2-rc.5 <0.5.0`**。
+  DSH 用 `semver.satisfies(..., { includePrerelease: true })` 校验该字段，所以 0.2 / 0.3 / 0.4
+  的正式版与预发布版（含 `0.2.3-alpha.2`、`0.3.0-rc.1`、`0.4.0-alpha.1`）都在范围内，
+  只有 0.5.0 及以上会被拒。
+- 后续 DSH 出小版本时，若只是版本号前进、没有实际不兼容，**只需放宽这一条声明**，插件代码无需改动。
+- `dsh.compatibility.dshReleases` 增加 `0.3.0-rc.1`；面板与 README 的兼容说明同步为「0.2.2-rc.5 及以上、低于 0.5.0」。
+
+### 测试
+
+- 新增 `test/engines-range.test.mjs`：用 semver 断言 0.2/0.3/0.4 各版本（含预发布）在范围内，
+  0.2.2-rc.4、0.1.9、0.5.0、0.6.0 在范围外，且 `dshReleases` 里的每个版本都落在范围内。
+- `scripts/verify-package.mjs` 的接受/拒绝清单同步扩大。
+
 ## 1.4.1
 
 - Accept DSH 0.3.0-rc.1: widen `engines.dsh` so the bundle loads on the 0.3 line.

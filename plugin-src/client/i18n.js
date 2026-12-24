@@ -413,6 +413,7 @@ const EN = Object.freeze({
   '默认关闭。打开后，机器人在的群里即使没有 @ 它，消息也会存到本机，供之后检索；不需要就别开。': 'Off by default. When on, messages in a group the bot is in are stored on this machine even when the bot was not mentioned, for later search; leave it off unless you need that.',
   '同时保存群文件': 'Also store group files',
   '关闭时只记录文字与附件信息，不下载文件本体。需要下载才打开。': 'When off, only the text and attachment metadata are recorded; file bodies are not downloaded.',
+  'dsh-im 1.0.0 起支持 DSH 0.2.2-rc.5 及以上、低于 0.5.0（0.2 / 0.3 / 0.4 全系列，含预发布）。': 'dsh-im supports DSH 0.2.2-rc.5 and newer, below 0.5.0 (every 0.2 / 0.3 / 0.4 release, prereleases included).',
   '填入示例': 'Use example',
   '清空': 'Clear',
   '选择在哪些会话中启用、提供哪些来源字段，以及如何使用这些信息。仅使用已有消息元数据，不查询平台 API。': 'Choose which conversations to enhance, which source fields to include, and how to use them. Only existing message metadata is used; no platform APIs are queried.',

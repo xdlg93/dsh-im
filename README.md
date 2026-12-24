@@ -52,7 +52,7 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| DeepSeek Harness | **0.2.2-rc.5 及以上**（`package.json` 的 `dsh.compatibility.dsh`） |
+| DeepSeek Harness | **0.2.2-rc.5 及以上、低于 0.5.0**（`engines.dsh` 为 `>=0.2.2-rc.5 <0.5.0`，含预发布；后续 DSH 小版本更新只需放宽声明） |
 | Node.js | 22.19 及以上 |
 | 运行 profile | `web`（插件在 `dsh.compatibility.profiles` 中声明）；DSH Desktop 使用同一插件，安装命令见下文 |
 

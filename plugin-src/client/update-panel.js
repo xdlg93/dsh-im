@@ -504,7 +504,7 @@ export function UpdatePanel({ rpcCall, clientVersion, onStatus }) {
           '请在机器人空闲时安装；安装会修改当前 profile 的依赖，完成后需手动重启。') : null,
         h('aside', { className: 'dim-updateHint', 'aria-label': 'DSH 版本兼容说明' },
           h('strong', null, 'DSH 版本兼容说明'),
-          h('p', { className: 'dim-updateManualHint' }, 'dsh-im 1.0.0 起支持 DSH 0.2.2-rc.5 及以上（0.2.x 全系列）。'),
+          h('p', { className: 'dim-updateManualHint' }, 'dsh-im 1.0.0 起支持 DSH 0.2.2-rc.5 及以上、低于 0.5.0（0.2 / 0.3 / 0.4 全系列，含预发布）。'),
           h('p', { className: 'dim-updateManualHint' }, '已在 DSH 0.2.3-alpha.2 上修复 Cordis 4.2 的根上下文兼容问题。'),
           h('p', { className: 'dim-updateManualHint' }, '更新从插件索引读取版本，按索引里固定的 git commit 安装；未发布到 npm 也能一键更新。')),
         h(ManualUpdateCommand, {

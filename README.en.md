@@ -54,7 +54,7 @@ Both channels support:
 
 | Item | Requirement |
 | --- | --- |
-| DeepSeek Harness | **0.2.2-rc.5 or newer** (`dsh.compatibility.dsh` in `package.json`) |
+| DeepSeek Harness | **0.2.2-rc.5 or newer, below 0.5.0** (`engines.dsh` is `>=0.2.2-rc.5 <0.5.0`, prereleases included; a later DSH minor only needs the declaration relaxed) |
 | Node.js | 22.19 or newer |
 | Runtime profile | `web` (declared in `dsh.compatibility.profiles`); DSH Desktop uses the same plugin, see the install commands below |
 

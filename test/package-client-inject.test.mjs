@@ -53,7 +53,7 @@ test('the declared compatibility baseline is a released host this client targets
 
 test('the update panel documents the current compatibility baseline', async () => {
   const panel = await readFile(resolve(root, 'plugin-src/client/update-panel.js'), 'utf8');
-  const baseline = 'dsh-im 1.0.0 起支持 DSH 0.2.2-rc.5 及以上（0.2.x 全系列）。';
+  const baseline = 'dsh-im 1.0.0 起支持 DSH 0.2.2-rc.5 及以上、低于 0.5.0（0.2 / 0.3 / 0.4 全系列，含预发布）。';
   assert.ok(panel.includes(baseline), 'the panel must state the fork baseline');
   // The panel must describe this fork, not the upstream version ladder it replaced.
   for (const stale of ['4.25.0', '4.39.0', '5.0.0', '5.10.0']) {
